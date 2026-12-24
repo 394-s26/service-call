@@ -59,7 +59,7 @@ interface AppContextValue {
   conversations: Conversation[];
   messages: Record<string, Message[]>;
   sendMessage: (conversationId: string, senderId: string, senderName: string, text: string) => void;
-  getOrCreateConversation: (userId: string, provider: ServiceProvider) => string;
+  getOrCreateConversation: (userId: string, provider: ServiceProvider) => string | null;
   totalUnreadMessages: number;
 
   // Requests
@@ -102,7 +102,7 @@ const AppContext = createContext<AppContextValue>({
   conversations: [],
   messages: {},
   sendMessage: () => {},
-  getOrCreateConversation: () => "",
+  getOrCreateConversation: () => null,
   totalUnreadMessages: 0,
   requests: [],
   addRequest: async () => "",
@@ -339,7 +339,9 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   }, []);
 
   const getOrCreateConversation = useCallback(
-    (userId: string, provider: ServiceProvider): string => {
+    (userId: string, provider: ServiceProvider): string | null => {
+      const current = providers.find((p) => p.id === provider.id) ?? provider;
+      if (current.ownerUid === userId) return null;
       const existing = conversations.find(
         (c) => c.userId === userId && c.providerId === provider.id
       );
@@ -357,11 +359,16 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       setConversations((prev) => [newConv, ...prev]);
       return newConv.id;
     },
-    [conversations]
+    [conversations, providers]
   );
 
   const sendMessage = useCallback(
     (conversationId: string, senderId: string, senderName: string, text: string) => {
+      const conversation = conversations.find((c) => c.id === conversationId);
+      if (!conversation) return;
+      const provider = providers.find((p) => p.id === conversation.providerId);
+      if (conversation.userId === senderId && provider?.ownerUid === senderId) return;
+
       const msg: Message = {
         id: `msg-${Date.now()}`,
         conversationId,
@@ -383,7 +390,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
         )
       );
     },
-    []
+    [conversations, providers]
   );
 
   const totalUnreadMessages = conversations.reduce((sum, c) => sum + c.unreadCount, 0);

@@ -73,7 +73,7 @@ export const ProviderDetail = () => {
   const handleMessage = () => {
     if (!user) { navigate("/account"); return; }
     const convId = getOrCreateConversation(user.uid, provider);
-    navigate(`/chat/${convId}`);
+    if (convId) navigate(`/chat/${convId}`);
   };
 
   const handleRequest = () => {
@@ -445,7 +445,9 @@ export const ProviderDetail = () => {
           <div className="flex gap-3">
             <button
               onClick={handleMessage}
-              className="flex-1 flex items-center justify-center gap-2 border-2 border-gray-200 text-gray-700 font-bold py-3.5 rounded-2xl text-sm active:bg-gray-50 transition-colors"
+              disabled={provider.ownerUid === user.uid}
+              title={provider.ownerUid === user.uid ? "You cannot message your own business" : undefined}
+              className="flex-1 flex items-center justify-center gap-2 border-2 border-gray-200 text-gray-700 font-bold py-3.5 rounded-2xl text-sm active:bg-gray-50 transition-colors disabled:opacity-50"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
