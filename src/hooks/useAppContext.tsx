@@ -73,6 +73,7 @@ interface AppContextValue {
 
   // Reviews
   reviews: Review[];
+  canReview: (providerId: string) => boolean;
   addReview: (r: Omit<Review, "id" | "createdAt">) => void;
   updateReview: (id: string, updates: Pick<Review, "rating" | "comment">) => void;
   getProviderReviews: (providerId: string) => Review[];
@@ -110,6 +111,7 @@ const AppContext = createContext<AppContextValue>({
   payments: [],
   processPayment: async () => false,
   reviews: [],
+  canReview: () => false,
   addReview: () => {},
   updateReview: () => {},
   getProviderReviews: () => [],
@@ -436,7 +438,19 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
     [updateRequest]
   );
 
+  const canReview = useCallback(
+    (providerId: string) =>
+      !!user && requests.some(
+        (request) =>
+          request.userId === user.uid &&
+          request.providerId === providerId &&
+          request.status === "completed"
+      ),
+    [requests, user]
+  );
+
   const addReview = useCallback((r: Omit<Review, "id" | "createdAt">) => {
+    if (r.userId !== user?.uid || !canReview(r.providerId)) return;
     const review: Review = {
       ...r,
       id: `rev-${Date.now()}`,
@@ -454,9 +468,11 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
         return { ...p, rating: Math.round(avgRating * 10) / 10, reviewCount: provReviews.length };
       })
     );
-  }, [reviews]);
+  }, [reviews, user, canReview]);
 
   const updateReview = useCallback((id: string, updates: Pick<Review, "rating" | "comment">) => {
+    const review = reviews.find((r) => r.id === id);
+    if (!review || review.userId !== user?.uid || !canReview(review.providerId)) return;
     setReviews((prev) => prev.map((r) => r.id === id ? { ...r, ...updates } : r));
     setReviews((prev) => {
       const updated = prev.find(r => r.id === id);
@@ -470,7 +486,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
       }));
       return prev.map(r => r.id === id ? { ...r, ...updates } : r);
     });
-  }, []);
+  }, [reviews, user, canReview]);
 
   const getProviderReviews = useCallback((providerId: string) => {
     return reviews.filter((r) => r.providerId === providerId);
@@ -513,6 +529,7 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
         payments,
         processPayment,
         reviews,
+        canReview,
         addReview,
         updateReview,
         getProviderReviews,

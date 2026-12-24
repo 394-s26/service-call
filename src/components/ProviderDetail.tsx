@@ -35,7 +35,7 @@ const StarRating = ({ value, onChange }: { value: number; onChange: (v: number) 
 export const ProviderDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isBookmarked, toggleBookmark, providers, getOrCreateConversation, userLat, userLng, getProviderReviews, addReview, updateReview, getUserReviewForProvider } = useAppContext();
+  const { isBookmarked, toggleBookmark, providers, getOrCreateConversation, userLat, userLng, canReview, getProviderReviews, addReview, updateReview, getUserReviewForProvider } = useAppContext();
   const { user } = useAuth();
   const [imgError, setImgError] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
@@ -67,6 +67,7 @@ export const ProviderDetail = () => {
 
   const bookmarked = isBookmarked(provider.id);
   const distance = user ? calcDist(provider.latitude, provider.longitude, userLat, userLng) : null;
+  const eligibleToReview = canReview(provider.id);
   const providerReviews = getProviderReviews(provider.id);
   const userExistingReview = user ? getUserReviewForProvider(provider.id, user.uid) : undefined;
 
@@ -82,6 +83,7 @@ export const ProviderDetail = () => {
 
   const handleSubmitReview = () => {
     if (!user) { navigate("/account"); return; }
+    if (!eligibleToReview) return;
     if (!reviewComment.trim()) {
       setReviewError("Please write a comment before submitting.");
       return;
@@ -314,7 +316,7 @@ export const ProviderDetail = () => {
             <h3 className="text-sm font-black text-gray-900">
               Reviews {providerReviews.length > 0 && <span className="text-gray-400 font-normal">({providerReviews.length})</span>}
             </h3>
-            {user && !showReviewForm && (
+            {eligibleToReview && !showReviewForm && (
               userExistingReview ? (
                 <button
                   onClick={handleOpenEditReview}
@@ -333,6 +335,12 @@ export const ProviderDetail = () => {
             )}
           </div>
 
+          {user && !eligibleToReview && (
+            <p className="mb-3 text-xs text-gray-500">
+              Complete a job with this helper to leave a review.
+            </p>
+          )}
+
           {/* Review submitted confirmation */}
           {reviewSubmitted && (
             <div className="mb-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-3 flex items-center gap-2 animate-scale-in">
@@ -342,7 +350,7 @@ export const ProviderDetail = () => {
           )}
 
           {/* Review Form */}
-          {showReviewForm && (
+          {eligibleToReview && showReviewForm && (
             <div className="mb-4 bg-gray-50 rounded-2xl p-4 border border-gray-100 animate-scale-in">
               <p className="text-xs font-bold text-gray-700 mb-1">{isEditingReview ? "Update Your Rating" : "Your Rating"}</p>
               <StarRating value={reviewRating} onChange={setReviewRating} />
@@ -377,7 +385,9 @@ export const ProviderDetail = () => {
             <div className="text-center py-8 bg-gray-50 rounded-2xl">
               <p className="text-3xl mb-2">⭐</p>
               <p className="text-sm font-bold text-gray-500">No reviews yet</p>
-              <p className="text-xs text-gray-400 mt-1">Be the first to leave a review!</p>
+              {eligibleToReview && (
+                <p className="text-xs text-gray-400 mt-1">Be the first to leave a review!</p>
+              )}
               {!user && (
                 <button
                   onClick={() => navigate("/account")}
@@ -416,7 +426,7 @@ export const ProviderDetail = () => {
                           </svg>
                         ))}
                       </div>
-                      {user && review.userId === user.uid && !showReviewForm && (
+                      {eligibleToReview && user && review.userId === user.uid && !showReviewForm && (
                         <button onClick={handleOpenEditReview} className="ml-1 text-[10px] text-blue-500 font-bold px-1.5 py-0.5 rounded bg-blue-50 active:bg-blue-100">Edit</button>
                       )}
                     </div>
