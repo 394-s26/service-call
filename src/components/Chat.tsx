@@ -6,13 +6,15 @@ import { useAuth } from "../hooks/useAuth";
 export const Chat = () => {
   const { conversationId } = useParams<{ conversationId: string }>();
   const navigate = useNavigate();
-  const { conversations, messages, sendMessage } = useAppContext();
+  const { conversations, messages, sendMessage, providers } = useAppContext();
   const { user } = useAuth();
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const conv = conversations.find((c) => c.id === conversationId);
+  const isOwnBusiness = user && conv?.userId === user.uid &&
+    providers.some((p) => p.id === conv.providerId && p.ownerUid === user.uid);
   const convMessages = conversationId ? (messages[conversationId] ?? []) : [];
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export const Chat = () => {
   }, [convMessages]);
 
   const handleSend = () => {
-    if (!input.trim() || !conversationId || !user) return;
+    if (!input.trim() || !conversationId || !user || isOwnBusiness) return;
     sendMessage(conversationId, user.uid, user.displayName ?? "You", input.trim());
     setInput("");
     inputRef.current?.focus();
@@ -109,6 +111,10 @@ export const Chat = () => {
       <div className="bg-white border-t border-gray-100 px-4 py-3 safe-bottom flex items-end gap-2 flex-shrink-0">
         {!user ? (
           <p className="text-xs text-gray-400 text-center w-full py-2">Sign in to send messages</p>
+        ) : isOwnBusiness ? (
+          <p className="text-xs text-gray-400 text-center w-full py-2">
+            You cannot message your own business.
+          </p>
         ) : (
           <>
             <div className="flex-1 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 focus-within:border-blue-300 focus-within:bg-white transition-colors min-h-[44px] flex items-center">
